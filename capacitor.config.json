@@ -1,0 +1,9 @@
+{
+  "appId": "in.nashikkumbh.sahayak2027",
+  "appName": "Nashik Kumbh Sahayak",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
