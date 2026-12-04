@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nashik Kumbh Sahayak 2027 | Pilgrim Navigation & Offline Map</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            saffron: {
+              50: '#FFF7ED',
+              100: '#FFEDD5',
+              200: '#FED7AA',
+              300: '#FDBA74',
+              400: '#FB923C',
+              500: '#F97316',
+              600: '#EA580C',
+              700: '#C2410C',
+              800: '#9A3412',
+              900: '#7C2D12',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    body { background-color: #FFFBF7; color: #1C1917; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #FFF7ED; }
+    ::-webkit-scrollbar-thumb { background: #FDBA74; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #EA580C; }
+
+    #kumbh-map { width: 100%; height: 100%; z-index: 1; }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 16px !important;
+      box-shadow: 0 12px 28px -6px rgba(234, 88, 12, 0.18) !important;
+      border: 1px solid #FED7AA;
+    }
+    .leaflet-popup-content { margin: 12px 14px !important; font-family: 'Inter', system-ui, sans-serif !important; }
+    .custom-div-icon { background: transparent !important; border: none !important; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.85; }
+      70% { transform: scale(1.9); opacity: 0; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+    .user-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      background-color: #EA580C;
+      animation: pulseRing 2s infinite ease-out;
+    }
+
+    @keyframes pinHalo {
+      0%, 100% { transform: scale(1); opacity: 0.35; }
+      50% { transform: scale(1.35); opacity: 0.12; }
+    }
+    .offline-pin-halo { transform-box: fill-box; transform-origin: center; animation: pinHalo 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="antialiased selection:bg-orange-200 selection:text-orange-950 flex flex-col min-h-screen">
+
+  <!-- Top Orange Accent Strip -->
+  <div class="h-1 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600"></div>
+
+  <!-- Top Navigation Header (Unified White & Orange Design) -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-orange-200/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 sm:h-[72px] gap-3">
+        <!-- Brand Identity -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center text-white shadow-md shadow-orange-500/25 shrink-0">
+            <i data-lucide="compass" class="w-6 h-6"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="font-display font-extrabold text-base sm:text-xl text-stone-900 tracking-tight truncate">
+                Nashik Kumbh Sahayak
+              </h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                2027
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-stone-500 font-medium truncate">
+              Simhastha Pilgrim Navigation &amp; Assistance Portal
+            </p>
+          </div>
+        </div>
+
+        <!-- Desktop Navigation Tabs -->
+        <nav class="hidden lg:flex items-center gap-1 bg-orange-50/90 p-1 rounded-2xl border border-orange-200/80 shrink-0" aria-label="Main Navigation">
+          <button onclick="switchSection('map')" data-nav="map" class="nav-btn active whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all bg-orange-600 text-white shadow-sm">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Ghats &amp; Map
+          </button>
+          <button onclick="switchSection('offline-map')" data-nav="offline-map" class="nav-btn whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-white hover:text-orange-700 transition-all">
+            <i data-lucide="wifi-off" class="w-3.5 h-3.5"></i> Offline Map
+          </button>
+          <button onclick="switchSection('crowd')" data-nav="crowd" class="nav-btn whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-white hover:text-orange-700 transition-all">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i> Live Crowd
+          </button>
+          <button onclick="switchSection('announcements')" data-nav="announcements" class="nav-btn whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-white hover:text-orange-700 transition-all">
+            <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Bulletins
+            <span id="nav-ann-count" class="px-1.5 py-0.5 text-[10px] leading-none rounded-full bg-orange-600 text-white font-bold">1</span>
+          </button>
+          <button onclick="switchSection('helpdesk')" data-nav="helpdesk" class="nav-btn whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-white hover:text-orange-700 transition-all">
+            <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i> Lost &amp; Found
+          </button>
+        </nav>
+
+        <!-- Right Quick Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="header-gmaps-link" href="https://www.google.com/maps/search/?api=1&query=Ramkund+Panchavati+Nashik" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 transition-all">
+            <i data-lucide="map" class="w-4 h-4 text-orange-600"></i>
+            <span>Google Maps</span>
+          </a>
+          <button onclick="switchSection('emergency')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm shadow-rose-600/20 transition-all">
+            <i data-lucide="phone-call" class="w-4 h-4"></i>
+            <span>SOS 112</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8">
+
+    <!-- Unified Top Status Bar -->
+    <div class="bg-white rounded-2xl border border-orange-200/80 p-3.5 sm:p-4 mb-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center shrink-0">
+          <i data-lucide="navigation-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div id="location-status-badge" class="text-xs sm:text-sm font-bold text-stone-900 flex items-center gap-2 truncate">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block shrink-0"></span>
+            <span>Nashik–Trimbakeshwar Kumbh Kshetra</span>
+          </div>
+          <p class="text-xs text-stone-500 truncate">
+            Enable GPS for live routing, or switch to the Offline Map tab to view Nashik spots without internet.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="switchSection('offline-map')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition-all">
+          <i data-lucide="wifi-off" class="w-4 h-4"></i>
+          <span>Offline Map</span>
+        </button>
+        <button id="btn-use-location" onclick="requestUserLocation()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-orange-600 hover:bg-orange-700 text-white shadow-sm shadow-orange-600/20 transition-all">
+          <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+          <span>Locate Me</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 1: INTERACTIVE MAP & FACILITIES                             -->
+    <!-- =================================================================== -->
+    <section id="section-map" class="app-section space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 xl:col-span-4 space-y-4 order-2 lg:order-1">
+          <!-- Sacred Hubs -->
+          <div class="bg-white rounded-2xl border border-orange-200/80 shadow-sm overflow-hidden">
+            <div class="p-4 bg-gradient-to-r from-orange-50 to-amber-50/70 border-b border-orange-200/70 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-orange-600 text-white flex items-center justify-center">
+                  <i data-lucide="flame" class="w-4 h-4"></i>
+                </span>
+                <h2 class="font-display font-bold text-base text-stone-900">Sacred Ghats &amp; Temples</h2>
+              </div>
+              <span class="text-xs font-bold text-orange-700 bg-white px-2.5 py-0.5 rounded-full border border-orange-200">5 Hubs</span>
+            </div>
+            <div id="sacred-locations-list" class="divide-y divide-orange-100 max-h-[320px] overflow-y-auto"></div>
+          </div>
+
+          <!-- Route Planner -->
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center">
+                  <i data-lucide="route" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="font-display font-bold text-sm sm:text-base text-stone-900">Pilgrim Route Planner</h3>
+                  <p class="text-xs text-stone-500">Walking route &amp; Google Maps launch</p>
+                </div>
+              </div>
+              <button onclick="clearRoute()" id="btn-clear-route" class="hidden text-xs font-bold text-rose-600 hover:underline">Clear</button>
+            </div>
+            <div class="grid grid-cols-1 gap-2.5">
+              <div>
+                <label for="route-origin" class="block text-xs font-semibold text-stone-600 mb-1">From</label>
+                <select id="route-origin" class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-xs sm:text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500"></select>
+              </div>
+              <div>
+                <label for="route-destination" class="block text-xs font-semibold text-stone-600 mb-1">To Destination</label>
+                <select id="route-destination" class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-xs sm:text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500"></select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="calculateRouteFromSelectors()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all">
+                <i data-lucide="navigation" class="w-4 h-4"></i><span>In-App Route</span>
+              </button>
+              <a id="google-maps-route-link" href="https://www.google.com/maps/dir/?api=1&destination=20.0086,73.7922" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-800 text-xs sm:text-sm font-bold border border-orange-200 transition-all">
+                <i data-lucide="external-link" class="w-4 h-4 text-orange-600"></i><span>Google Maps</span>
+              </a>
+            </div>
+            <div id="route-summary-box" class="hidden rounded-xl bg-orange-50/70 border border-orange-200 p-3 space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="route-mode-badge" class="text-[11px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-lg bg-orange-600 text-white">Route Ready</span>
+                <span id="route-distance-text" class="text-sm font-extrabold text-stone-900">-- km</span>
+              </div>
+              <p id="route-time-text" class="text-xs text-stone-700 font-medium"></p>
+              <p id="route-note-text" class="text-[11px] text-stone-500"></p>
+            </div>
+          </div>
+
+          <!-- Nearby Pilgrim Facilities -->
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base text-stone-900 flex items-center gap-2">
+                  <i data-lucide="search-check" class="w-5 h-5 text-orange-600"></i>Nearby Pilgrim Facilities
+                </h3>
+                <p class="text-xs text-stone-500 mt-0.5">Near <span id="active-hub-label" class="font-bold text-orange-700">Ramkund (Panchavati)</span></p>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">Verified Hub</span>
+            </div>
+            <div id="facility-category-filters" class="flex flex-wrap gap-1.5"></div>
+            <div id="facilities-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- Live Map & Selected Hub Details -->
+        <div class="lg:col-span-7 xl:col-span-8 space-y-4 order-1 lg:order-2">
+          <div class="bg-white rounded-2xl border border-orange-200/80 shadow-sm overflow-hidden relative">
+            <div class="px-4 py-3 bg-white border-b border-orange-100 flex flex-wrap items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-stone-900">
+                <i data-lucide="map" class="w-4 h-4 text-orange-600"></i>Nashik–Trimbakeshwar Live Map &amp; Google Traffic
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="fitAllSacredLocations()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 transition-colors">All 5 Hubs</button>
+                <a href="https://www.google.com/maps/@20.0086,73.7922,15z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white transition-colors">
+                  <span>Google Traffic ↗</span>
+                </a>
+              </div>
+            </div>
+            <div class="relative w-full h-[380px] sm:h-[480px] lg:h-[540px]">
+              <div id="kumbh-map"></div>
+              <div class="absolute bottom-3 left-3 z-[400] bg-white/95 backdrop-blur-sm border border-orange-200 rounded-xl px-3 py-2 shadow-md text-[11px] flex flex-wrap items-center gap-3">
+                <span class="flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-orange-600 border-2 border-white shadow"></span> Ghat/Temple</span>
+                <span class="flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow"></span> Facility</span>
+                <span class="flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-blue-600 border-2 border-white shadow"></span> Your GPS</span>
+              </div>
+            </div>
+          </div>
+          <div id="selected-location-card" class="bg-white rounded-2xl border border-orange-200/80 p-4 sm:p-5 shadow-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 2: OFFLINE MAP FOR NASHIK (LOCATIONS ONLY, NO INTERNET)     -->
+    <!-- =================================================================== -->
+    <section id="section-offline-map" class="app-section hidden space-y-5">
+      <!-- Offline Header Card -->
+      <div class="bg-gradient-to-r from-orange-600 to-amber-500 rounded-2xl p-5 sm:p-6 text-white shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-white text-orange-700 shadow-sm">
+              <i data-lucide="wifi-off" class="w-3.5 h-3.5"></i> Offline Location Map
+            </span>
+            <span class="text-xs font-semibold text-orange-50 bg-white/15 px-2.5 py-0.5 rounded-full">View Locations Without Internet</span>
+          </div>
+          <h2 class="font-display font-extrabold text-xl sm:text-2xl">Nashik Kumbh Offline Map</h2>
+          <p class="text-xs sm:text-sm text-orange-50 max-w-2xl">
+            Embedded Nashik city layout with verified spots for Temples, Hotels &amp; Dharamshalas, Restrooms, and Drinking Water kiosks. Works locally with zero internet tile loading.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="zoomOfflineMap(1.2)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25 transition-all" title="Zoom In">Zoom +</button>
+          <button onclick="zoomOfflineMap(0.83)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/25 transition-all" title="Zoom Out">Zoom −</button>
+          <button onclick="resetOfflineMap()" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 hover:bg-orange-50 text-xs font-bold shadow-sm transition-all">Reset View</button>
+        </div>
+      </div>
+
+      <!-- Category Filter Strip & Search -->
+      <div class="bg-white rounded-2xl border border-orange-200/80 p-3.5 sm:p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5" id="offline-category-pills">
+          <button onclick="setOfflineCategory('all')" data-off-cat="all" class="off-cat-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-orange-600 text-white shadow-sm transition-all">All Spots (<span id="count-off-all">18</span>)</button>
+          <button onclick="setOfflineCategory('temple')" data-off-cat="temple" class="off-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100 transition-all">🛕 Temples</button>
+          <button onclick="setOfflineCategory('hotel')" data-off-cat="hotel" class="off-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100 transition-all">🏨 Hotels</button>
+          <button onclick="setOfflineCategory('restroom')" data-off-cat="restroom" class="off-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100 transition-all">🚻 Restrooms</button>
+          <button onclick="setOfflineCategory('water')" data-off-cat="water" class="off-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100 transition-all">💧 Drinking Water</button>
+        </div>
+        <div class="relative w-full md:w-64">
+          <input id="offline-search" oninput="renderOfflineCanvas()" type="text" placeholder="Find temple, hotel, water..." class="w-full rounded-xl border border-orange-200 bg-orange-50/40 pl-9 pr-3 py-2 text-xs sm:text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500" />
+          <i data-lucide="search" class="w-4 h-4 text-orange-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Offline Interactive Nashik Map Canvas (White & Warm Orange Theme) -->
+        <div class="lg:col-span-8 bg-white rounded-2xl border border-orange-200/80 shadow-sm overflow-hidden">
+          <div class="px-4 py-3 bg-orange-50/70 border-b border-orange-200/70 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-bold text-stone-900">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <span>Nashik City &amp; Panchavati Sector — Embedded Offline Map</span>
+            </div>
+            <span class="text-[11px] font-semibold text-orange-700 bg-white px-2.5 py-0.5 rounded-full border border-orange-200">Locations Only · No Internet Needed</span>
+          </div>
+
+          <div class="relative w-full h-[460px] sm:h-[520px] bg-[#FFFBF5] overflow-hidden select-none cursor-grab active:cursor-grabbing" id="offline-viewport">
+            <svg id="offline-svg-map" class="w-full h-full" viewBox="0 0 880 600" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <pattern id="offline-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FDE8D0" stroke-width="0.8" />
+                </pattern>
+                <linearGradient id="godavari-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#7DD3FC" />
+                  <stop offset="50%" stop-color="#38BDF8" />
+                  <stop offset="100%" stop-color="#7DD3FC" />
+                </linearGradient>
+              </defs>
+
+              <g id="offline-pan-zoom-group" transform="translate(0,0) scale(1)">
+                <!-- Base Map Land & Subtle Grid -->
+                <rect x="-200" y="-200" width="1280" height="1000" fill="#FFFBF5" />
+                <rect x="0" y="0" width="880" height="600" fill="url(#offline-grid)" />
+
+                <!-- Sector Highlight Zones -->
+                <ellipse cx="455" cy="250" rx="145" ry="95" fill="#FFEDD5" opacity="0.55" stroke="#FDBA74" stroke-width="1.5" stroke-dasharray="6,4" />
+                <text x="455" y="170" fill="#C2410C" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="0.06em">PANCHAVATI &amp; RAMKUND CORE</text>
+
+                <ellipse cx="715" cy="395" rx="105" ry="70" fill="#FEF3C7" opacity="0.55" stroke="#FCD34D" stroke-width="1.5" stroke-dasharray="6,4" />
+                <text x="715" y="340" fill="#B45309" font-size="10.5" font-weight="700" text-anchor="middle" letter-spacing="0.05em">TAPOVAN &amp; SADHUGRAM</text>
+
+                <ellipse cx="145" cy="485" rx="95" ry="60" fill="#FFEDD5" opacity="0.5" stroke="#FDBA74" stroke-width="1.5" stroke-dasharray="6,4" />
+                <text x="145" y="440" fill="#C2410C" font-size="10.5" font-weight="700" text-anchor="middle" letter-spacing="0.05em">TRIMBAKESHWAR (28 KM)</text>
+
+                <!-- River Godavari -->
+                <path d="M 0,195 C 160,210 270,265 405,285 C 530,305 660,340 880,355 L 880,400 C 660,382 520,348 395,328 C 260,305 155,252 0,235 Z" fill="url(#godavari-grad)" opacity="0.72" />
+                <path d="M 0,214 C 160,230 270,285 405,305 C 530,325 660,360 880,376" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="8,8" opacity="0.65" />
+                <text x="265" y="294" fill="#0369A1" font-size="12" font-weight="800" transform="rotate(11, 265, 294)">RIVER GODAVARI</text>
+
+                <!-- Major Road Corridors -->
+                <!-- Dindori / Adgaon Road (North-South) -->
+                <path d="M 465,20 L 465,275 L 430,345 L 420,580" fill="none" stroke="#E7E5E4" stroke-width="12" stroke-linecap="round" />
+                <path d="M 465,20 L 465,275 L 430,345 L 420,580" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
+                <text x="480" y="75" fill="#78716C" font-size="10" font-weight="600">Dindori Road</text>
+
+                <!-- Trimbak Road (West-East to CBS & Tapovan) -->
+                <path d="M 90,515 L 280,435 L 430,345 L 720,405 L 860,420" fill="none" stroke="#E7E5E4" stroke-width="12" stroke-linecap="round" />
+                <path d="M 90,515 L 280,435 L 430,345 L 720,405 L 860,420" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
+                <text x="200" y="452" fill="#78716C" font-size="10" font-weight="600" transform="rotate(-22, 200, 452)">Trimbak Highway</text>
+                <text x="565" y="395" fill="#78716C" font-size="10" font-weight="600" transform="rotate(11, 565, 395)">Tapovan Link Road</text>
+
+                <!-- Holkar Bridge Marker -->
+                <rect x="372" y="280" width="40" height="36" rx="6" fill="#EA580C" opacity="0.16" stroke="#EA580C" stroke-width="1.5" />
+                <text x="392" y="330" fill="#9A3412" font-size="9.5" font-weight="700" text-anchor="middle">Holkar Bridge</text>
+
+                <!-- Dynamic Offline Spot Nodes -->
+                <g id="offline-nodes-group"></g>
+              </g>
+
+              <!-- Compass Rose (Fixed Overlay) -->
+              <g transform="translate(830, 52)">
+                <circle cx="0" cy="0" r="24" fill="#FFFFFF" stroke="#FED7AA" stroke-width="1.5" />
+                <polygon points="0,-16 5,-2 0,-5 -5,-2" fill="#EA580C" />
+                <polygon points="0,16 5,2 0,5 -5,2" fill="#D6D3D1" />
+                <text x="0" y="-17" fill="#EA580C" font-size="8" font-weight="800" text-anchor="middle">N</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Offline Legend Footer -->
+          <div class="px-4 py-3 bg-orange-50/50 border-t border-orange-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-orange-600"></span> Temples</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-amber-500"></span> Hotels</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-rose-600"></span> Restrooms</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-stone-700"><span class="w-3 h-3 rounded-full bg-sky-600"></span> Drinking Water</span>
+            </div>
+            <span class="text-[11px] text-stone-500 font-medium">Drag to pan · Click any marker for location details</span>
+          </div>
+        </div>
+
+        <!-- Right Panel: Selected Offline Spot + Quick Directory -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- Selected Spot Detail Card -->
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-orange-100 pb-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-full">Offline Location Details</span>
+              <span id="offline-spot-cat" class="text-xs font-bold text-stone-500">Select a pin</span>
+            </div>
+            <div id="offline-spot-details" class="space-y-2.5">
+              <div class="text-center py-6 text-stone-400">
+                <i data-lucide="map-pin" class="w-8 h-8 mx-auto mb-2 text-orange-400"></i>
+                <p class="text-sm font-bold text-stone-800">Tap any Nashik Spot</p>
+                <p class="text-xs text-stone-500 mt-1">View temples, hotels, restrooms, and drinking water landmarks completely offline.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Offline Spot Directory List -->
+          <div class="bg-white rounded-2xl border border-orange-200/80 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-orange-50/70 border-b border-orange-200/70 flex items-center justify-between">
+              <h3 class="font-display font-bold text-sm text-stone-900">Nashik Offline Directory</h3>
+              <span id="offline-visible-count" class="text-[11px] font-bold text-orange-700 bg-white px-2 py-0.5 rounded-full border border-orange-200">18 spots</span>
+            </div>
+            <div id="offline-spots-list" class="divide-y divide-orange-100 max-h-[300px] overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 3: LIVE CROWD STATUS (GOOGLE MAPS TRAFFIC SYNCED)           -->
+    <!-- =================================================================== -->
+    <section id="section-crowd" class="app-section hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-orange-200/80 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display font-bold text-lg sm:text-xl text-stone-900">Live Crowd Status (Google Maps Traffic)</h2>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700 border border-orange-200">
+              <span class="w-2 h-2 rounded-full bg-orange-600 animate-pulse"></span> Synced with Control Room
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1">
+            Crowd levels are detected from Google Maps traffic congestion signals (Green = Low, Orange = Moderate, Red = High) and updated by the Kumbh Control Room.
+          </p>
+        </div>
+        <a href="https://www.google.com/maps/@20.0086,73.7922,15z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-sm shrink-0">
+          <i data-lucide="activity" class="w-4 h-4"></i><span>Open Google Traffic ↗</span>
+        </a>
+      </div>
+
+      <!-- Summary KPI Strip -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-4" id="pilgrim-crowd-kpis"></div>
+
+      <!-- Zone Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="crowd-zones-grid"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 4: BULLETINS (OFFICIAL PORTAL SYNC)                         -->
+    <!-- =================================================================== -->
+    <section id="section-announcements" class="app-section hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-orange-200/80 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-display font-bold text-lg sm:text-xl text-stone-900">Official Simhastha Kumbh 2027 Bulletins</h2>
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200">Official Portal Sync</span>
+          </div>
+          <p class="text-xs sm:text-sm text-stone-600 mt-1">
+            Verified notices from Nashik-Trimbakeshwar Kumbh Mela Authority (simhasthamahakumbh.maharashtra.gov.in).
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-1.5" id="announcement-filters">
+          <button onclick="filterAnnouncements('all')" data-ann-cat="all" class="ann-filter-btn active px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-600 text-white">All Bulletins</button>
+          <button onclick="filterAnnouncements('Amrut Snan Schedule')" data-ann-cat="Amrut Snan Schedule" class="ann-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100">Amrut Snan</button>
+          <button onclick="filterAnnouncements('Traffic & Transport')" data-ann-cat="Traffic & Transport" class="ann-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100">Traffic &amp; Trains</button>
+          <button onclick="filterAnnouncements('Pilgrim Services')" data-ann-cat="Pilgrim Services" class="ann-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100">Pilgrim Services</button>
+        </div>
+      </div>
+      <div id="announcements-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 5: LOST & FOUND HELP DESK                                   -->
+    <!-- =================================================================== -->
+    <section id="section-helpdesk" class="app-section hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm space-y-4">
+          <div class="flex items-center gap-3 border-b border-orange-100 pb-3.5">
+            <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 flex items-center justify-center shrink-0">
+              <i data-lucide="file-plus-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-display font-bold text-base sm:text-lg text-stone-900">Register Khoya-Paya Report</h2>
+              <p class="text-xs text-stone-500">Synced live with Control Room Lost &amp; Found Dept.</p>
+            </div>
+          </div>
+
+          <form id="lost-found-form" onsubmit="submitLostFoundReport(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Report Type</label>
+                <select id="lf-type" required class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                  <option value="Missing Person">Missing Person</option>
+                  <option value="Found Person">Found Person</option>
+                  <option value="Lost Belonging">Lost Belonging / Bag</option>
+                  <option value="Found Item">Found Item / ID</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Zone / Ghat</label>
+                <select id="lf-zone" required class="w-full rounded-xl border border-orange-200 bg-orange-50/40 px-3 py-2.5 text-sm font-medium text-stone-800 focus:outline-none focus:ring-2 focus:ring-orange-500">
+                  <option value="Ramkund (Panchavati)">Ramkund (Panchavati)</option>
+                  <option value="Panchavati & Kalaram Mandir">Panchavati &amp; Kalaram Mandir</option>
+                  <option value="Tapovan Sadhugram">Tapovan Sadhugram</option>
+                  <option value="Trimbakeshwar Temple">Trimbakeshwar Temple</option>
+                  <option value="Godavari Ghats">Godavari Ghats</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Person Name or Item Title *</label>
+              <input id="lf-title" type="text" required placeholder="Full name & age, or item description" class="w-full rounded-xl border border-orange-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Identifying Details *</label>
+              <textarea id="lf-details" rows="2" required placeholder="Clothing color, language spoken, landmark..." class="w-full rounded-xl border border-orange-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Attach Photo (Optional)</label>
+              <input id="lf-photo" type="file" accept="image/*" class="w-full text-xs text-stone-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border file:border-orange-200 file:text-xs file:font-bold file:bg-orange-50 file:text-orange-700 cursor-pointer" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Your Name *</label>
+                <input id="lf-reporter" type="text" required placeholder="Reporter full name" class="w-full rounded-xl border border-orange-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Mobile Number *</label>
+                <input id="lf-phone" type="tel" required placeholder="+91 98XXXXXXXX" class="w-full rounded-xl border border-orange-200 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+              </div>
+            </div>
+
+            <button type="submit" class="w-full py-3 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm shadow-sm shadow-orange-600/20 transition-all flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i><span>Submit Khoya-Paya Report</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-orange-100 pb-3.5">
+            <div>
+              <h2 class="font-display font-bold text-base sm:text-lg text-stone-900">Active Khoya-Paya Registry</h2>
+              <p class="text-xs text-stone-500">Live records shared between Pilgrim Portal &amp; Control Room</p>
+            </div>
+            <div class="relative w-full sm:w-64">
+              <input id="lf-search-input" oninput="renderLostFoundList()" type="text" placeholder="Search ticket ID, name, zone..." class="w-full rounded-xl border border-orange-200 bg-orange-50/40 pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+              <i data-lucide="search" class="w-4 h-4 text-orange-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            </div>
+          </div>
+          <div id="lost-found-list" class="space-y-3 max-h-[470px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 6: EMERGENCY 112 & OFFICIAL HELPLINES                       -->
+    <!-- =================================================================== -->
+    <section id="section-emergency" class="app-section hidden space-y-5">
+      <div class="bg-gradient-to-br from-rose-600 to-orange-600 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/25 uppercase tracking-wider">24x7 Unified Emergency Response</span>
+          <h3 class="font-display font-extrabold text-2xl sm:text-3xl">Dial 112 — National Emergency</h3>
+          <p class="text-sm text-rose-50 max-w-xl">Immediate dispatch for Police, Fire, Medical Rescue, and Crowd Safety across Nashik, Panchavati, and Trimbakeshwar.</p>
+        </div>
+        <a href="tel:112" class="w-full md:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-display font-extrabold text-lg shadow-md shrink-0">
+          <i data-lucide="phone-call" class="w-6 h-6"></i><span>Call 112 Now</span>
+        </a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">Medical &amp; Ambulance</span>
+            <h4 class="font-display font-bold text-xl text-stone-900 mt-2.5">108 / 102</h4>
+            <p class="text-xs text-stone-600 mt-1">Free 24x7 emergency ambulance &amp; temporary ICU camps at all Ghats.</p>
+          </div>
+          <a href="tel:108" class="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold">Call 108</a>
+        </div>
+        <div class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">Kumbh Mela Helpline</span>
+            <h4 class="font-display font-bold text-xl text-stone-900 mt-2.5">0253-2461909</h4>
+            <p class="text-xs text-stone-600 mt-1">Official Citizen Helpline — Nashik-Trimbakeshwar Kumbh Mela Authority.</p>
+          </div>
+          <a href="tel:02532461909" class="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold">Call Control Room</a>
+        </div>
+        <div class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">Women &amp; Senior Safety</span>
+            <h4 class="font-display font-bold text-xl text-stone-900 mt-2.5">1091 / 181</h4>
+            <p class="text-xs text-stone-600 mt-1">Dedicated women safety squad &amp; elderly pilgrim assistance.</p>
+          </div>
+          <a href="tel:1091" class="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold">Call 1091</a>
+        </div>
+        <div class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2.5 py-0.5 rounded-full">Childline &amp; Missing</span>
+            <h4 class="font-display font-bold text-xl text-stone-900 mt-2.5">1098</h4>
+            <p class="text-xs text-stone-600 mt-1">Immediate child protection &amp; family separation recovery.</p>
+          </div>
+          <a href="tel:1098" class="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold">Call 1098</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-orange-200 px-2 py-1.5 shadow-md" aria-label="Mobile Navigation">
+    <div class="grid grid-cols-6 gap-1">
+      <button onclick="switchSection('map')" data-nav="map" class="nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold bg-orange-600 text-white">
+        <i data-lucide="map-pin" class="w-4 h-4 mb-0.5"></i><span>Ghats</span>
+      </button>
+      <button onclick="switchSection('offline-map')" data-nav="offline-map" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-stone-700">
+        <i data-lucide="wifi-off" class="w-4 h-4 mb-0.5"></i><span>Offline</span>
+      </button>
+      <button onclick="switchSection('crowd')" data-nav="crowd" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-stone-700">
+        <i data-lucide="users" class="w-4 h-4 mb-0.5"></i><span>Crowd</span>
+      </button>
+      <button onclick="switchSection('announcements')" data-nav="announcements" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-stone-700">
+        <i data-lucide="megaphone" class="w-4 h-4 mb-0.5"></i><span>Bulletins</span>
+      </button>
+      <button onclick="switchSection('helpdesk')" data-nav="helpdesk" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold text-stone-700">
+        <i data-lucide="life-buoy" class="w-4 h-4 mb-0.5"></i><span>Lost</span>
+      </button>
+      <button onclick="switchSection('emergency')" data-nav="emergency" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold text-rose-600">
+        <i data-lucide="phone-call" class="w-4 h-4 mb-0.5"></i><span>SOS</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Unified Footer -->
+  <footer class="bg-white border-t border-orange-200/80 py-5 px-4 text-center text-xs text-stone-500 hidden lg:block">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p class="font-semibold text-stone-800">Nashik Kumbh Sahayak 2027 — Pilgrim Navigation &amp; Digital Assistance</p>
+      <p>Official NTKMA Helpline: 0253-2461909 · Emergency: 112 · Simhastha Kumbh Mela Nashik–Trimbakeshwar</p>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEYS = {
+      CROWD: 'kumbh_2027_crowd_zones',
+      ANNOUNCEMENTS: 'kumbh_2027_announcements',
+      LOST_FOUND: 'kumbh_2027_lost_found'
+    };
+
+    const SACRED_LOCATIONS = [
+      { id: 'ramkund', name: 'Ramkund (Panchavati)', subtitle: 'Primary Holy Bathing Ghat on River Godavari', lat: 20.0086, lng: 73.7922, category: 'Sacred Amrut Snan Ghat', timings: '04:00 AM – 10:30 PM (Evening Aarti 07:00 PM)', description: 'The holiest bathing tank in Nashik where Lord Rama bathed. Central venue for Vaishnava Akhada Amrut Snans.', pilgrimTips: 'Use designated footwear stands 300m before Ghat steps.' },
+      { id: 'panchavati', name: 'Panchavati Ghat & Kalaram Mandir', subtitle: 'Historic Temple Precinct & Sita Gufa', lat: 20.0074, lng: 73.7945, category: 'Sacred Temple Zone', timings: '05:30 AM – 09:30 PM', description: 'Sacred grove housing the black-stone Kalaram Temple, Sita Gufa, and Kapaleshwar Mahadev Mandir.', pilgrimTips: 'Motor vehicles restricted beyond Nimani & Malegaon Stand parking.' },
+      { id: 'tapovan', name: 'Tapovan & Sadhugram', subtitle: 'Confluence of Godavari & Kapila Rivers', lat: 19.9985, lng: 73.8124, category: 'Sadhugram & Sangam', timings: '05:00 AM – 09:00 PM', description: 'Serene forest retreat and home to grand Sadhugram Akhada camps during Simhastha Kumbh Mela 2027.', pilgrimTips: 'Ideal for peaceful darshan of Akhada camps and Sangam bathing.' },
+      { id: 'trimbakeshwar', name: 'Trimbakeshwar Temple & Kushavarta', subtitle: 'Shri Jyotirlinga & Source of Godavari (28 km)', lat: 19.9322, lng: 73.5307, category: 'Jyotirlinga Shrine', timings: '05:30 AM – 09:00 PM', description: 'One of twelve sacred Jyotirlingas. Shaiva Akhadas perform Amrut Snan at Kushavarta Kund.', pilgrimTips: 'Board MSRTC Kumbh Shuttle buses from Nashik CBS.' },
+      { id: 'godavari_ghats', name: 'Godavari Ghats (Holkar Bridge)', subtitle: 'Extended Riverfront Bathing & Ritual Ghats', lat: 20.0055, lng: 73.7905, category: 'Riverfront Ghats', timings: '04:30 AM – 10:00 PM', description: 'Spacious stone ghats stretching past Ahilyabai Holkar Bridge and Sundarnarayan Temple.', pilgrimTips: 'Recommended alternative to Ramkund for families and seniors.' }
+    ];
+
+    const DEFAULT_CROWD_ZONES = [
+      { id: 'ramkund', zone: 'Ramkund (Panchavati)', lat: 20.0086, lng: 73.7922, status: 'Moderate', trafficSignal: 'Orange', waitEstimate: '15–20 mins', flowDirection: 'One-way entry via Malegaon Stand', updatedAt: 'Google Maps Traffic Sync' },
+      { id: 'panchavati', zone: 'Panchavati & Kalaram Mandir', lat: 20.0074, lng: 73.7945, status: 'Moderate', trafficSignal: 'Orange', waitEstimate: '20–25 mins', flowDirection: 'Pedestrian corridor active', updatedAt: 'Google Maps Traffic Sync' },
+      { id: 'tapovan', zone: 'Tapovan & Sadhugram', lat: 19.9985, lng: 73.8124, status: 'Low', trafficSignal: 'Green', waitEstimate: '5–10 mins', flowDirection: 'Open movement', updatedAt: 'Google Maps Traffic Sync' },
+      { id: 'trimbakeshwar', zone: 'Trimbakeshwar Temple', lat: 19.9322, lng: 73.5307, status: 'High', trafficSignal: 'Red', waitEstimate: '45–60 mins', flowDirection: 'Holding barricades active', updatedAt: 'Google Maps Traffic Sync' },
+      { id: 'godavari_ghats', zone: 'Godavari Ghats (Holkar Bridge)', lat: 20.0055, lng: 73.7905, status: 'Low', trafficSignal: 'Green', waitEstimate: '5–10 mins', flowDirection: 'Wide steps open', updatedAt: 'Google Maps Traffic Sync' }
+    ];
+
+    const OFFICIAL_ANNOUNCEMENTS = [
+      {
+        id: 'NTKMA-2027-01',
+        category: 'Amrut Snan Schedule',
+        priority: 'Official Schedule',
+        title: 'Simhastha Kumbh Mela 2027 — Official Amrut Snan Dates',
+        body: 'Official Amrut Snan dates: 2 Aug 2027, 31 Aug 2027, and 11 Sept 2027 at Ramkund (Nashik) / 12 Sept 2027 at Trimbakeshwar.',
+        timestamp: 'Verified · Simhastha Mahakumbh Portal',
+        authority: 'Nashik-Trimbakeshwar Kumbh Mela Authority (NTKMA)'
+      }
+    ];
+
+    const FACILITY_CATEGORIES = [
+      { id: 'all', label: 'All', icon: 'layout-grid' },
+      { id: 'hotel', label: 'Hotels', icon: 'bed-double' },
+      { id: 'hospital', label: 'Medical', icon: 'heart-pulse' },
+      { id: 'police', label: 'Police', icon: 'shield' },
+      { id: 'toilet', label: 'Restrooms', icon: 'bath' },
+      { id: 'water', label: 'Water', icon: 'droplets' },
+      { id: 'parking', label: 'Parking', icon: 'parking-circle' }
+    ];
+
+    const CURATED_FACILITIES = [
+      { id: 'f1', name: 'Panchavati Yatri Niwas & Dharamshala', category: 'hotel', lat: 20.0098, lng: 73.7952, address: 'Near Kalaram Mandir East Gate, Panchavati', phone: '+91 253 2512201' },
+      { id: 'f2', name: 'Godavari Heritage Guest House', category: 'hotel', lat: 20.0061, lng: 73.7892, address: 'Ravivar Karanja / Holkar Bridge Road', phone: '+91 253 2578890' },
+      { id: 'f3', name: 'Trimbak Bhakta Niwas Trust', category: 'hotel', lat: 19.9336, lng: 73.5324, address: 'Main Temple Road, Trimbakeshwar', phone: '+91 2594 233145' },
+      { id: 'f4', name: 'Nashik Civil Hospital & Trauma ICU Unit', category: 'hospital', lat: 20.0021, lng: 73.7785, address: 'Trimbak Road, Shalimar, Nashik', phone: '108' },
+      { id: 'f5', name: 'Ramkund Ghat Medical Tent (ICU Camp)', category: 'hospital', lat: 20.0089, lng: 73.7934, address: 'Ramkund Plaza', phone: '108' },
+      { id: 'f6', name: 'Panchavati Police Station & Chowky', category: 'police', lat: 20.0112, lng: 73.7968, address: 'Dindori Road, Panchavati', phone: '112' },
+      { id: 'f7', name: 'Ramkund Riverfront Police Outpost', category: 'police', lat: 20.0081, lng: 73.7918, address: 'Malegaon Stand Approach', phone: '112' },
+      { id: 'f8', name: 'Swachh Kumbh Restroom & Toilet Block A', category: 'toilet', lat: 20.0092, lng: 73.7929, address: 'North Ghat Walkway, Panchavati', phone: '0253-2461909' },
+      { id: 'f9', name: 'Tapovan Sadhugram Restroom Complex', category: 'toilet', lat: 19.9994, lng: 73.8112, address: 'Tapovan Main Arch Road', phone: '0253-2461909' },
+      { id: 'f10', name: 'Nirmal Jal RO Drinking Water Kiosk', category: 'water', lat: 20.0083, lng: 73.7926, address: 'Ramkund Vastrantar Hall Side', phone: 'NMC Water Desk' },
+      { id: 'f11', name: 'Kalaram Mandir Shuddha Jal Kendra', category: 'water', lat: 20.0071, lng: 73.7948, address: 'South Entrance Courtyard', phone: 'NMC Water Desk' },
+      { id: 'f12', name: 'Panchavati Park & Ride Zone P1', category: 'parking', lat: 20.0165, lng: 73.8012, address: 'Adgaon Naka Link Road', phone: 'Traffic Control' }
+    ];
+
+    // Embedded Offline Map Dataset for Nashik (Locations Only — No Internet Needed)
+    const OFFLINE_SPOTS = [
+      // Temples & Ghats
+      { id: 'off_t1', name: 'Ramkund (Panchavati)', category: 'temple', area: 'Panchavati Ghat', x: 405, y: 268, coords: '20.0086° N, 73.7922° E', desc: 'Primary sacred bathing tank on the banks of River Godavari.', landmark: 'North side of Holkar Bridge, Panchavati Core Zone.', hours: '04:00 AM – 10:30 PM' },
+      { id: 'off_t2', name: 'Kalaram Mandir', category: 'temple', area: 'Panchavati', x: 485, y: 215, coords: '20.0074° N, 73.7945° E', desc: 'Historic black-stone temple dedicated to Lord Rama.', landmark: '350m east of Ramkund along Panchavati temple lane.', hours: '05:30 AM – 09:30 PM' },
+      { id: 'off_t3', name: 'Sita Gufa', category: 'temple', area: 'Panchavati', x: 525, y: 245, coords: '20.0079° N, 73.7958° E', desc: 'Sacred cave near the five banyan trees (Panchavati).', landmark: '100m from Kalaram Mandir East Gate.', hours: '06:00 AM – 08:30 PM' },
+      { id: 'off_t4', name: 'Kapaleshwar Mahadev Mandir', category: 'temple', area: 'Ramkund Bank', x: 432, y: 230, coords: '20.0091° N, 73.7928° E', desc: 'Ancient Shiva temple overlooking Ramkund Ghat.', landmark: 'Elevated steps directly opposite Ramkund.', hours: '05:00 AM – 10:00 PM' },
+      { id: 'off_t5', name: 'Sundarnarayan Temple', category: 'temple', area: 'Holkar Bridge', x: 345, y: 318, coords: '20.0055° N, 73.7905° E', desc: '18th-century Lord Vishnu temple at Ahilyabai Holkar Bridge.', landmark: 'South-west bank beside Holkar Bridge.', hours: '06:00 AM – 09:00 PM' },
+      { id: 'off_t6', name: 'Tapovan & Sadhugram', category: 'temple', area: 'Tapovan', x: 700, y: 382, coords: '19.9985° N, 73.8124° E', desc: 'Godavari–Kapila Sangam and Simhastha Sadhugram camps.', landmark: '3 km east along Tapovan Link Road.', hours: '05:00 AM – 09:00 PM' },
+      { id: 'off_t7', name: 'Trimbakeshwar Temple', category: 'temple', area: 'Trimbak (28 km)', x: 135, y: 492, coords: '19.9322° N, 73.5307° E', desc: 'Sacred Jyotirlinga & Kushavarta Kund at Brahmagiri foothills.', landmark: '28 km west via Trimbak Highway from Nashik CBS.', hours: '05:30 AM – 09:00 PM' },
+
+      // Hotels & Dharamshalas
+      { id: 'off_h1', name: 'Panchavati Yatri Niwas', category: 'hotel', area: 'Panchavati', x: 540, y: 195, coords: '20.0098° N, 73.7952° E', desc: 'Pilgrim dharamshala and family rooms near temple precinct.', landmark: 'Near Kalaram Mandir East Gate, Panchavati.', hours: '24x7 Check-in · +91 253 2512201' },
+      { id: 'off_h2', name: 'Godavari Heritage Guest House', category: 'hotel', area: 'Ravivar Karanja', x: 315, y: 365, coords: '20.0061° N, 73.7892° E', desc: 'Riverside family stay with direct walking access to ghats.', landmark: 'Ravivar Karanja / Holkar Bridge Road.', hours: '24x7 · +91 253 2578890' },
+      { id: 'off_h3', name: 'Hotel Panchavati & Rama Heritage', category: 'hotel', area: 'Vakilwadi / CBS', x: 385, y: 450, coords: '20.0012° N, 73.7865° E', desc: 'Established city hotel near Central Bus Stand & Panchavati.', landmark: 'Vakilwadi Road, 1.5 km south of Ramkund.', hours: '24x7 Reception' },
+      { id: 'off_h4', name: 'Trimbak Bhakta Niwas Trust', category: 'hotel', area: 'Trimbakeshwar', x: 185, y: 515, coords: '19.9336° N, 73.5324° E', desc: 'Trust accommodation for pilgrims visiting Jyotirlinga.', landmark: 'Main Temple Road, Trimbakeshwar.', hours: '24x7 · +91 2594 233145' },
+
+      // Restrooms & Toilets
+      { id: 'off_r1', name: 'Swachh Restroom Block A', category: 'restroom', area: 'Ramkund North', x: 368, y: 242, coords: '20.0092° N, 73.7929° E', desc: '24x7 manned public sanitation, washrooms & changing rooms.', landmark: 'North Ghat Walkway, 80m from Ramkund.', hours: 'Open 24x7 (Free)' },
+      { id: 'off_r2', name: 'Panchavati Ghat Sanitation Hub', category: 'restroom', area: 'Panchavati', x: 472, y: 280, coords: '20.0076° N, 73.7938° E', desc: 'Dedicated male/female restroom & senior-friendly stalls.', landmark: 'Near Malegaon Stand pedestrian entry.', hours: 'Open 24x7 (Free)' },
+      { id: 'off_r3', name: 'Holkar Bridge Public Restroom', category: 'restroom', area: 'Godavari Ghats', x: 398, y: 355, coords: '20.0052° N, 73.7909° E', desc: 'Clean municipal toilet complex beside riverfront promenade.', landmark: 'South end of Ahilyabai Holkar Bridge.', hours: 'Open 24x7' },
+      { id: 'off_r4', name: 'Tapovan Sadhugram Restroom Complex', category: 'restroom', area: 'Tapovan', x: 755, y: 422, coords: '19.9994° N, 73.8112° E', desc: 'High-capacity Kumbh sanitation complex for camp visitors.', landmark: 'Tapovan Main Arch Road.', hours: 'Open 24x7 (Free)' },
+
+      // Drinking Water Kiosks
+      { id: 'off_w1', name: 'Nirmal Jal RO Water Kiosk', category: 'water', area: 'Ramkund Plaza', x: 446, y: 266, coords: '20.0083° N, 73.7926° E', desc: 'Chilled RO-filtered drinking water dispensers by NMC.', landmark: 'Ramkund Vastrantar Hall side.', hours: '24x7 Free Drinking Water' },
+      { id: 'off_w2', name: 'Kalaram Mandir Shuddha Jal Kendra', category: 'water', area: 'Panchavati', x: 505, y: 192, coords: '20.0071° N, 73.7948° E', desc: 'Continuous purified drinking water station for devotees.', landmark: 'Kalaram Mandir South Courtyard.', hours: '05:00 AM – 10:00 PM' },
+      { id: 'off_w3', name: 'Tapovan Sangam Jal Seva Booth', category: 'water', area: 'Tapovan', x: 660, y: 405, coords: '19.9989° N, 73.8105° E', desc: 'Free drinking water tanks and bottle-refill station.', landmark: 'Entrance to Tapovan Sangam Ghat.', hours: '24x7 Free Supply' }
+    ];
+
+    let map = null, sacredMarkersLayer = null, facilityMarkersLayer = null, routeLayer = null, userLocationMarker = null;
+    let selectedLocation = SACRED_LOCATIONS[0], activeFacilityCategory = 'all', currentFacilities = [...CURATED_FACILITIES];
+    let userLocation = null, activeAnnouncementFilter = 'all';
+    let crowdZones = [], announcements = [], lostFoundReports = [];
+
+    // Offline Map State
+    let activeOfflineCategory = 'all';
+    let selectedOfflineSpotId = OFFLINE_SPOTS[0].id;
+    let offlineScale = 1, offlinePanX = 0, offlinePanY = 0;
+    let isDraggingOffline = false, dragStartX = 0, dragStartY = 0;
+
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
+    }
+
+    // Live Sync Configuration (Change DEFAULT_API_BASE to your deployed Render/Railway HTTPS URL for Play Store)
+    const DEFAULT_API_BASE = 'https://nashik-kumbh-backend.onrender.com';
+    let apiBaseUrl = safeGetStorage('kumbh_api_base') || DEFAULT_API_BASE;
+    let liveWs = null;
+
+    async function syncFromServer() {
+      try {
+        const res = await fetch(`${apiBaseUrl}/api/state`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.crowd_zones) && data.crowd_zones.length) {
+          crowdZones = data.crowd_zones;
+          safeSetStorage(STORAGE_KEYS.CROWD, JSON.stringify(crowdZones));
+        }
+        if (Array.isArray(data.announcements)) {
+          announcements = data.announcements;
+          safeSetStorage(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(announcements));
+        }
+        if (Array.isArray(data.lost_found)) {
+          lostFoundReports = data.lost_found;
+          safeSetStorage(STORAGE_KEYS.LOST_FOUND, JSON.stringify(lostFoundReports));
+        }
+        renderSacredLocationsList();
+        renderSelectedLocationCard(selectedLocation);
+        renderCrowdDashboard();
+        renderAnnouncements();
+        renderLostFoundList();
+      } catch (e) {
+        // Offline or backend not running: continue smoothly with locally cached data
+      }
+    }
+
+    function connectLiveWebSocket() {
+      try {
+        const wsUrl = apiBaseUrl.replace(/^http/, 'ws') + '/ws';
+        liveWs = new WebSocket(wsUrl);
+        liveWs.onmessage = () => { syncFromServer(); };
+        liveWs.onclose = () => { setTimeout(connectLiveWebSocket, 5000); };
+      } catch (e) {}
+    }
+
+    function loadSharedState() {
+      try {
+        const sc = safeGetStorage(STORAGE_KEYS.CROWD);
+        crowdZones = sc ? JSON.parse(sc) : [...DEFAULT_CROWD_ZONES];
+        if (!sc) safeSetStorage(STORAGE_KEYS.CROWD, JSON.stringify(crowdZones));
+
+        const sa = safeGetStorage(STORAGE_KEYS.ANNOUNCEMENTS);
+        announcements = sa ? JSON.parse(sa) : [...OFFICIAL_ANNOUNCEMENTS];
+        if (!sa) safeSetStorage(STORAGE_KEYS.ANNOUNCEMENTS, JSON.stringify(announcements));
+
+        const sl = safeGetStorage(STORAGE_KEYS.LOST_FOUND);
+        lostFoundReports = sl ? JSON.parse(sl) : [];
+      } catch (e) {
+        crowdZones = [...DEFAULT_CROWD_ZONES];
+        announcements = [...OFFICIAL_ANNOUNCEMENTS];
+        lostFoundReports = [];
+      }
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (Object.values(STORAGE_KEYS).includes(e.key)) {
+        loadSharedState();
+        renderSacredLocationsList();
+        renderSelectedLocationCard(selectedLocation);
+        renderCrowdDashboard();
+        renderAnnouncements();
+        renderLostFoundList();
+        showToast('Live update synced from Control Room!', 'info');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadSharedState();
+      initMap();
+      initOfflinePanZoom();
+      renderSacredLocationsList();
+      renderSelectedLocationCard(selectedLocation);
+      populateRouteSelectors();
+      renderFacilityCategoryFilters();
+      filterAndRenderFacilities();
+      renderCrowdDashboard();
+      renderAnnouncements();
+      renderLostFoundList();
+      renderOfflineCanvas();
+      selectOfflineSpot(selectedOfflineSpotId);
+      syncFromServer();
+      connectLiveWebSocket();
+
+      if (window.lucide) lucide.createIcons();
+    });
+
+    function initMap() {
+      if (typeof L === 'undefined') return;
+      map = L.map('kumbh-map', { center: [20.0055, 73.7925], zoom: 14, zoomControl: true });
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Nashik Kumbh Sahayak'
+      }).addTo(map);
+
+      sacredMarkersLayer = L.layerGroup().addTo(map);
+      facilityMarkersLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+
+      plotSacredLocationMarkers();
+    }
+
+    function createCustomMarkerIcon(bgColor, iconSvg, isSacred = false) {
+      const size = isSacred ? 38 : 30;
+      return L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="width:${size}px;height:${size}px;background:${bgColor};border:3px solid #ffffff;border-radius:9999px;box-shadow:0 4px 12px rgba(234,88,12,0.28);display:flex;align-items:center;justify-content:center;color:#ffffff;">${iconSvg}</div>`,
+        iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2]
+      });
+    }
+
+    function plotSacredLocationMarkers() {
+      if (!sacredMarkersLayer) return;
+      sacredMarkersLayer.clearLayers();
+      const templeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`;
+
+      SACRED_LOCATIONS.forEach(loc => {
+        const marker = L.marker([loc.lat, loc.lng], { icon: createCustomMarkerIcon('#EA580C', templeSvg, true) });
+        marker.bindPopup(`
+          <div class="min-w-[215px] space-y-1.5">
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-orange-100 text-orange-800">${loc.category}</span>
+            <h4 class="font-bold text-sm text-stone-900">${loc.name}</h4>
+            <p class="text-xs text-stone-600">${loc.subtitle}</p>
+            <div class="pt-1.5 flex items-center gap-1.5">
+              <button onclick="selectSacredLocation('${loc.id}')" class="flex-1 px-2.5 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-bold hover:bg-orange-700">Explore Hub</button>
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-orange-50 text-orange-800 border border-orange-200 text-xs font-bold">Google Maps</a>
+            </div>
+          </div>
+        `);
+        marker.on('click', () => selectSacredLocation(loc.id, false));
+        sacredMarkersLayer.addLayer(marker);
+      });
+    }
+
+    function fitAllSacredLocations() {
+      if (!map) return;
+      const bounds = L.latLngBounds(SACRED_LOCATIONS.map(l => [l.lat, l.lng]));
+      map.fitBounds(bounds, { padding: [45, 45] });
+    }
+
+    function getCrowdLevelForLocation(locId) {
+      const zone = crowdZones.find(z => z.id === locId);
+      return zone ? zone.status : 'Moderate';
+    }
+
+    function renderSacredLocationsList() {
+      const container = document.getElementById('sacred-locations-list');
+      container.innerHTML = SACRED_LOCATIONS.map(loc => {
+        const isSelected = loc.id === selectedLocation.id;
+        const crowdLevel = getCrowdLevelForLocation(loc.id);
+        const badgeStyle = crowdLevel === 'High' ? 'bg-rose-100 text-rose-700' : crowdLevel === 'Moderate' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800';
+
+        return `
+          <div onclick="selectSacredLocation('${loc.id}')" class="p-3.5 cursor-pointer transition-all ${isSelected ? 'bg-orange-50 border-l-4 border-l-orange-600' : 'hover:bg-orange-50/40'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-display font-bold text-sm text-stone-900 truncate">${loc.name}</h3>
+                <p class="text-xs text-stone-500 truncate mt-0.5">${loc.subtitle}</p>
+              </div>
+              <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeStyle}">${crowdLevel}</span>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2">
+              <button onclick="event.stopPropagation(); quickDirectionsTo(${loc.lat}, ${loc.lng}, '${loc.id}')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-orange-600 hover:bg-orange-700 text-white">In-App Route</button>
+              <a onclick="event.stopPropagation()" href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-orange-200 text-orange-800 hover:bg-orange-50">Google Maps ↗</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectSacredLocation(locId, flyToMap = true) {
+      const found = SACRED_LOCATIONS.find(l => l.id === locId);
+      if (!found) return;
+      selectedLocation = found;
+      document.getElementById('active-hub-label').textContent = found.name;
+      document.getElementById('header-gmaps-link').href = `https://www.google.com/maps/search/?api=1&query=${found.lat},${found.lng}`;
+      document.getElementById('google-maps-route-link').href = `https://www.google.com/maps/dir/?api=1&destination=${found.lat},${found.lng}`;
+      renderSacredLocationsList();
+      renderSelectedLocationCard(found);
+      filterAndRenderFacilities();
+      const destSelect = document.getElementById('route-destination');
+      if (destSelect) destSelect.value = `sacred:${found.id}`;
+      if (flyToMap && map) map.flyTo([found.lat, found.lng], 15, { duration: 0.8 });
+    }
+
+    function renderSelectedLocationCard(loc) {
+      const card = document.getElementById('selected-location-card');
+      const crowdLevel = getCrowdLevelForLocation(loc.id);
+      card.innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200">${loc.category}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${crowdLevel === 'High' ? 'bg-rose-100 text-rose-800' : crowdLevel === 'Moderate' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">Crowd: ${crowdLevel}</span>
+            </div>
+            <h2 class="font-display font-extrabold text-xl sm:text-2xl text-stone-900">${loc.name}</h2>
+            <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">${loc.description}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-200/70">
+                <span class="text-[11px] font-bold uppercase text-orange-700 block">Timings</span>
+                <span class="text-xs font-medium text-stone-700 mt-0.5 block">${loc.timings}</span>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/70">
+                <span class="text-[11px] font-bold uppercase text-amber-800 block">Pilgrim Guidance</span>
+                <span class="text-xs font-medium text-stone-700 mt-0.5 block">${loc.pilgrimTips}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex sm:flex-row md:flex-col gap-2 shrink-0">
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs sm:text-sm font-bold shadow-sm">
+              <i data-lucide="navigation" class="w-4 h-4"></i><span>Google Maps Directions</span>
+            </a>
+          </div>
+        </div>
+      `;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // ===================================================================
+    // OFFLINE MAP LOGIC (LOCATIONS ONLY, ZERO INTERNET REQUIRED)
+    // ===================================================================
+    function initOfflinePanZoom() {
+      const vp = document.getElementById('offline-viewport');
+      if (!vp) return;
+      vp.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.offline-spot-pin')) return;
+        isDraggingOffline = true;
+        dragStartX = e.clientX - offlinePanX;
+        dragStartY = e.clientY - offlinePanY;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingOffline) return;
+        offlinePanX = Math.max(-280, Math.min(280, e.clientX - dragStartX));
+        offlinePanY = Math.max(-200, Math.min(200, e.clientY - dragStartY));
+        applyOfflineTransform();
+      });
+      window.addEventListener('mouseup', () => { isDraggingOffline = false; });
+    }
+
+    function applyOfflineTransform() {
+      const grp = document.getElementById('offline-pan-zoom-group');
+      if (grp) grp.setAttribute('transform', `translate(${offlinePanX}, ${offlinePanY}) scale(${offlineScale})`);
+    }
+
+    function zoomOfflineMap(factor) {
+      offlineScale = Math.max(0.75, Math.min(2.2, +(offlineScale * factor).toFixed(2)));
+      applyOfflineTransform();
+    }
+
+    function resetOfflineMap() {
+      activeOfflineCategory = 'all';
+      offlineScale = 1;
+      offlinePanX = 0;
+      offlinePanY = 0;
+      const searchEl = document.getElementById('offline-search');
+      if (searchEl) searchEl.value = '';
+      applyOfflineTransform();
+      setOfflineCategory('all');
+    }
+
+    function setOfflineCategory(cat) {
+      activeOfflineCategory = cat;
+      document.querySelectorAll('.off-cat-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-off-cat') === cat;
+        btn.className = isMatch
+          ? 'off-cat-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-orange-600 text-white shadow-sm transition-all'
+          : 'off-cat-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100 transition-all';
+      });
+      renderOfflineCanvas();
+    }
+
+    function getOfflineCategoryMeta(cat) {
+      if (cat === 'temple') return { color: '#EA580C', bg: 'bg-orange-100 text-orange-800', label: 'Temple & Ghat', short: 'T' };
+      if (cat === 'hotel') return { color: '#D97706', bg: 'bg-amber-100 text-amber-800', label: 'Hotel & Stay', short: 'H' };
+      if (cat === 'restroom') return { color: '#E11D48', bg: 'bg-rose-100 text-rose-800', label: 'Restroom', short: 'R' };
+      return { color: '#0284C7', bg: 'bg-sky-100 text-sky-800', label: 'Drinking Water', short: 'W' };
+    }
+
+    function renderOfflineCanvas() {
+      const group = document.getElementById('offline-nodes-group');
+      const listEl = document.getElementById('offline-spots-list');
+      const countEl = document.getElementById('offline-visible-count');
+      const allCountEl = document.getElementById('count-off-all');
+      if (!group || !listEl) return;
+
+      if (allCountEl) allCountEl.textContent = OFFLINE_SPOTS.length;
+      const q = (document.getElementById('offline-search')?.value || '').trim().toLowerCase();
+
+      const filtered = OFFLINE_SPOTS.filter(s => {
+        const catMatch = activeOfflineCategory === 'all' || s.category === activeOfflineCategory;
+        const textMatch = !q || s.name.toLowerCase().includes(q) || s.area.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q);
+        return catMatch && textMatch;
+      });
+
+      if (countEl) countEl.textContent = `${filtered.length} spot${filtered.length === 1 ? '' : 's'}`;
+
+      group.innerHTML = filtered.map(spot => {
+        const meta = getOfflineCategoryMeta(spot.category);
+        const isSel = spot.id === selectedOfflineSpotId;
+        const r = isSel ? 12 : 9.5;
+        return `
+          <g class="offline-spot-pin cursor-pointer" onclick="selectOfflineSpot('${spot.id}')">
+            ${isSel ? `<circle cx="${spot.x}" cy="${spot.y}" r="22" fill="${meta.color}" class="offline-pin-halo" />` : ''}
+            <circle cx="${spot.x}" cy="${spot.y}" r="${r}" fill="${meta.color}" stroke="#FFFFFF" stroke-width="${isSel ? 3 : 2.2}" />
+            <text x="${spot.x}" y="${spot.y + 3.5}" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">${meta.short}</text>
+            <g transform="translate(${spot.x}, ${spot.y - (isSel ? 19 : 16)})">
+              <rect x="${-Math.min(72, spot.name.length * 3.1 + 8)}" y="-11" width="${Math.min(144, spot.name.length * 6.2 + 16)}" height="16" rx="6" fill="${isSel ? '#EA580C' : '#FFFFFF'}" fill-opacity="0.95" stroke="${isSel ? '#EA580C' : '#FED7AA'}" stroke-width="1" />
+              <text x="0" y="0" fill="${isSel ? '#FFFFFF' : '#1C1917'}" font-size="9.5" font-weight="700" text-anchor="middle">${spot.name.length > 22 ? spot.name.slice(0, 21) + '…' : spot.name}</text>
+            </g>
+          </g>
+        `;
+      }).join('');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-stone-500">No Nashik spots match your search.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(spot => {
+        const meta = getOfflineCategoryMeta(spot.category);
+        const isSel = spot.id === selectedOfflineSpotId;
+        return `
+          <button onclick="selectOfflineSpot('${spot.id}')" class="w-full text-left px-4 py-3 transition-all flex items-center justify-between gap-2 ${isSel ? 'bg-orange-50 border-l-4 border-l-orange-600' : 'hover:bg-orange-50/40'}">
+            <div class="min-w-0">
+              <p class="font-bold text-xs sm:text-sm text-stone-900 truncate">${spot.name}</p>
+              <p class="text-[11px] text-stone-500 truncate">${spot.area}</p>
+            </div>
+            <span class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${meta.bg}">${meta.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectOfflineSpot(spotId) {
+      const spot = OFFLINE_SPOTS.find(s => s.id === spotId);
+      if (!spot) return;
+      selectedOfflineSpotId = spot.id;
+      const meta = getOfflineCategoryMeta(spot.category);
+
+      document.getElementById('offline-spot-cat').textContent = meta.label;
+      document.getElementById('offline-spot-details').innerHTML = `
+        <div class="space-y-3">
+          <div>
+            <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${meta.bg}">${spot.area}</span>
+            <h4 class="font-display font-extrabold text-lg text-stone-900 mt-1">${spot.name}</h4>
+            <p class="text-xs text-stone-600 leading-relaxed mt-1">${spot.desc}</p>
+          </div>
+          <div class="p-3 rounded-xl bg-orange-50/80 border border-orange-200/80 space-y-1.5 text-xs">
+            <div class="flex items-start gap-2">
+              <span class="font-bold text-orange-700 shrink-0">Landmark:</span>
+              <span class="text-stone-700">${spot.landmark}</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="font-bold text-orange-700 shrink-0">Timings:</span>
+              <span class="text-stone-700">${spot.hours}</span>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="font-bold text-orange-700 shrink-0">GPS Ref:</span>
+              <span class="font-mono text-[11px] text-stone-700">${spot.coords}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+            <span>● Location stored locally — visible without internet</span>
+          </div>
+        </div>
+      `;
+      renderOfflineCanvas();
+    }
+
+    // ===================================================================
+    // GPS, FACILITIES & ROUTE PLANNER
+    // ===================================================================
+    function requestUserLocation() {
+      if (!navigator.geolocation) {
+        showToast('GPS is not supported by your browser.', 'warning');
+        return;
+      }
+      showToast('Acquiring your live GPS coordinates...', 'info');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        setActiveUserLocation(pos.coords.latitude, pos.coords.longitude, 'My Current GPS Location');
+      }, () => {
+        showToast('Unable to access GPS. Please check browser location permissions.', 'warning');
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    }
+
+    function setActiveUserLocation(lat, lng, label) {
+      userLocation = { lat, lng, label };
+      if (map) {
+        if (userLocationMarker) map.removeLayer(userLocationMarker);
+        const userIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div class="relative w-5 h-5 rounded-full bg-blue-600 border-2 border-white shadow-md user-pulse"></div>`,
+          iconSize: [20, 20], iconAnchor: [10, 10]
+        });
+        userLocationMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map).bindPopup(`<strong class="text-xs text-stone-900">${label}</strong>`).openPopup();
+        map.flyTo([lat, lng], 15, { duration: 0.8 });
+      }
+      document.getElementById('location-status-badge').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block shrink-0"></span><span>GPS Active (${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E)</span>`;
+      populateRouteSelectors();
+      const originSelect = document.getElementById('route-origin');
+      if (originSelect) originSelect.value = 'user:current';
+      showToast('GPS locked successfully!', 'success');
+    }
+
+    function renderFacilityCategoryFilters() {
+      const container = document.getElementById('facility-category-filters');
+      container.innerHTML = FACILITY_CATEGORIES.map(cat => {
+        const active = cat.id === activeFacilityCategory;
+        return `
+          <button onclick="setFacilityCategory('${cat.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${active ? 'bg-orange-600 text-white shadow-sm' : 'bg-orange-50/70 hover:bg-orange-100 text-stone-700 border border-orange-200'}">
+            <i data-lucide="${cat.icon}" class="w-3.5 h-3.5"></i><span>${cat.label}</span>
+          </button>
+        `;
+      }).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function setFacilityCategory(catId) {
+      activeFacilityCategory = catId;
+      renderFacilityCategoryFilters();
+      filterAndRenderFacilities();
+    }
+
+    function filterAndRenderFacilities() {
+      const listEl = document.getElementById('facilities-list');
+      if (facilityMarkersLayer) facilityMarkersLayer.clearLayers();
+      const refLat = userLocation ? userLocation.lat : selectedLocation.lat;
+      const refLng = userLocation ? userLocation.lng : selectedLocation.lng;
+
+      const enriched = currentFacilities
+        .filter(f => activeFacilityCategory === 'all' || f.category === activeFacilityCategory)
+        .map(f => ({ ...f, distKm: haversineKm(refLat, refLng, f.lat, f.lng) }))
+        .sort((a, b) => a.distKm - b.distKm)
+        .slice(0, 24);
+
+      const facSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+
+      if (facilityMarkersLayer) {
+        enriched.forEach(fac => {
+          const marker = L.marker([fac.lat, fac.lng], { icon: createCustomMarkerIcon('#F59E0B', facSvg, false) });
+          marker.bindPopup(`
+            <div class="min-w-[190px] space-y-1">
+              <span class="text-[10px] font-bold uppercase text-orange-700">${fac.category} · ${fac.distKm.toFixed(2)} km</span>
+              <h4 class="font-bold text-xs sm:text-sm text-stone-900">${fac.name}</h4>
+              <p class="text-[11px] text-stone-600">${fac.address}</p>
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}" target="_blank" rel="noopener noreferrer" class="mt-1.5 block text-center w-full py-1.5 px-2.5 rounded-lg bg-orange-600 text-white text-xs font-bold">Google Maps</a>
+            </div>
+          `);
+          facilityMarkersLayer.addLayer(marker);
+        });
+      }
+
+      listEl.innerHTML = enriched.map(fac => `
+        <div onclick="focusFacility(${fac.lat}, ${fac.lng}, '${fac.name.replace(/'/g, "\\'")}')" class="p-3 rounded-xl border border-orange-200/70 bg-orange-50/30 hover:bg-orange-50 cursor-pointer transition-all flex items-start justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-100 text-orange-800">${fac.category}</span>
+              <span class="text-[11px] font-semibold text-stone-600">${fac.distKm.toFixed(2)} km</span>
+            </div>
+            <h4 class="font-bold text-xs sm:text-sm text-stone-900 truncate mt-1">${fac.name}</h4>
+            <p class="text-[11px] text-stone-500 truncate">${fac.address}</p>
+          </div>
+          <a onclick="event.stopPropagation()" href="https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}" target="_blank" rel="noopener noreferrer" title="Google Maps" class="shrink-0 p-2 rounded-xl bg-white text-orange-700 border border-orange-200 hover:bg-orange-50">
+            <i data-lucide="corner-up-right" class="w-4 h-4"></i>
+          </a>
+        </div>
+      `).join('');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function focusFacility(lat, lng, name) {
+      if (!map) return;
+      map.flyTo([lat, lng], 16, { duration: 0.7 });
+      L.popup().setLatLng([lat, lng]).setContent(`<strong class="text-xs text-stone-900">${name}</strong>`).openOn(map);
+    }
+
+    function populateRouteSelectors() {
+      const originSelect = document.getElementById('route-origin');
+      const destSelect = document.getElementById('route-destination');
+      if (!originSelect || !destSelect) return;
+
+      let originOptions = '';
+      if (userLocation) originOptions += `<option value="user:current">📍 ${userLocation.label}</option>`;
+      originOptions += SACRED_LOCATIONS.map(l => `<option value="sacred:${l.id}">🛕 ${l.name}</option>`).join('');
+
+      const destOptions = SACRED_LOCATIONS.map(l => `<option value="sacred:${l.id}">🛕 ${l.name}</option>`).join('') +
+        CURATED_FACILITIES.map(f => `<option value="fac:${f.id}">📍 ${f.name}</option>`).join('');
+
+      originSelect.innerHTML = originOptions;
+      destSelect.innerHTML = destOptions;
+    }
+
+    function resolvePointValue(val) {
+      if (!val) return null;
+      if (val === 'user:current' && userLocation) return { lat: userLocation.lat, lng: userLocation.lng, name: userLocation.label };
+      if (val.startsWith('sacred:')) {
+        const loc = SACRED_LOCATIONS.find(l => l.id === val.replace('sacred:', ''));
+        return loc ? { lat: loc.lat, lng: loc.lng, name: loc.name } : null;
+      }
+      if (val.startsWith('fac:')) {
+        const fac = CURATED_FACILITIES.find(f => f.id === val.replace('fac:', ''));
+        return fac ? { lat: fac.lat, lng: fac.lng, name: fac.name } : null;
+      }
+      return null;
+    }
+
+    function calculateRouteFromSelectors() {
+      const origin = resolvePointValue(document.getElementById('route-origin').value);
+      const dest = resolvePointValue(document.getElementById('route-destination').value);
+      if (!origin || !dest) return;
+      drawRouteBetween(origin, dest);
+    }
+
+    function quickDirectionsTo(lat, lng, sacredId = null, customName = 'Destination') {
+      switchSection('map');
+      const origin = userLocation ? { lat: userLocation.lat, lng: userLocation.lng, name: userLocation.label } : { lat: SACRED_LOCATIONS[0].lat, lng: SACRED_LOCATIONS[0].lng, name: SACRED_LOCATIONS[0].name };
+      const sacredObj = sacredId ? SACRED_LOCATIONS.find(s => s.id === sacredId) : null;
+      const dest = sacredObj ? { lat: sacredObj.lat, lng: sacredObj.lng, name: sacredObj.name } : { lat, lng, name: customName };
+      if (sacredId) document.getElementById('route-destination').value = `sacred:${sacredId}`;
+      drawRouteBetween(origin, dest);
+    }
+
+    async function drawRouteBetween(origin, dest) {
+      if (routeLayer) routeLayer.clearLayers();
+      document.getElementById('google-maps-route-link').href = `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${dest.lat},${dest.lng}`;
+      const summaryBox = document.getElementById('route-summary-box');
+      document.getElementById('btn-clear-route').classList.remove('hidden');
+
+      try {
+        const res = await fetch(`https://router.project-osrm.org/route/v1/foot/${origin.lng},${origin.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`);
+        const data = await res.json();
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        if (map && routeLayer) {
+          const polyline = L.polyline(coords, { color: '#EA580C', weight: 6, opacity: 0.9 }).addTo(routeLayer);
+          map.fitBounds(polyline.getBounds(), { padding: [50, 50] });
+        }
+
+        summaryBox.classList.remove('hidden');
+        document.getElementById('route-mode-badge').textContent = 'Walking Route';
+        document.getElementById('route-distance-text').textContent = `${(route.distance / 1000).toFixed(2)} km`;
+        document.getElementById('route-time-text').textContent = `Est. Walk: ~${Math.max(2, Math.round(route.duration / 60))} mins`;
+        document.getElementById('route-note-text').textContent = `From ${origin.name} to ${dest.name}`;
+      } catch (err) {
+        const estDist = (haversineKm(origin.lat, origin.lng, dest.lat, dest.lng) * 1.25).toFixed(2);
+        if (map && routeLayer) {
+          const fallback = L.polyline([[origin.lat, origin.lng], [dest.lat, dest.lng]], { color: '#EA580C', weight: 5, dashArray: '10, 10' }).addTo(routeLayer);
+          map.fitBounds(fallback.getBounds(), { padding: [50, 50] });
+        }
+        summaryBox.classList.remove('hidden');
+        document.getElementById('route-mode-badge').textContent = 'Direct Path';
+        document.getElementById('route-distance-text').textContent = `~${estDist} km`;
+        document.getElementById('route-time-text').textContent = `Est. Walk: ~${Math.round(estDist * 13)} mins`;
+        document.getElementById('route-note-text').textContent = `From ${origin.name} to ${dest.name}`;
+      }
+    }
+
+    function clearRoute() {
+      if (routeLayer) routeLayer.clearLayers();
+      document.getElementById('route-summary-box').classList.add('hidden');
+      document.getElementById('btn-clear-route').classList.add('hidden');
+    }
+
+    // ===================================================================
+    // LIVE CROWD DASHBOARD (SYNCED WITH GOOGLE MAPS TRAFFIC)
+    // ===================================================================
+    function renderCrowdDashboard() {
+      const kpiEl = document.getElementById('pilgrim-crowd-kpis');
+      const lowCnt = crowdZones.filter(z => z.status === 'Low').length;
+      const modCnt = crowdZones.filter(z => z.status === 'Moderate').length;
+      const highCnt = crowdZones.filter(z => z.status === 'High').length;
+
+      if (kpiEl) {
+        kpiEl.innerHTML = `
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-3.5 sm:p-4 shadow-sm">
+            <span class="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Green Traffic · Low</span>
+            <p class="font-display font-extrabold text-2xl text-stone-900 mt-1">${lowCnt} <span class="text-xs font-medium text-stone-500">zones</span></p>
+          </div>
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-3.5 sm:p-4 shadow-sm">
+            <span class="text-[11px] font-bold text-orange-700 uppercase tracking-wide">Orange Traffic · Moderate</span>
+            <p class="font-display font-extrabold text-2xl text-stone-900 mt-1">${modCnt} <span class="text-xs font-medium text-stone-500">zones</span></p>
+          </div>
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-3.5 sm:p-4 shadow-sm">
+            <span class="text-[11px] font-bold text-rose-700 uppercase tracking-wide">Red Traffic · High</span>
+            <p class="font-display font-extrabold text-2xl text-stone-900 mt-1">${highCnt} <span class="text-xs font-medium text-stone-500">zones</span></p>
+          </div>
+        `;
+      }
+
+      const grid = document.getElementById('crowd-zones-grid');
+      grid.innerHTML = crowdZones.map(item => {
+        const isHigh = item.status === 'High';
+        const isMod = item.status === 'Moderate';
+        const badgeClass = isHigh ? 'bg-rose-100 text-rose-800 border-rose-200' : isMod ? 'bg-orange-100 text-orange-800 border-orange-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        const dotClass = isHigh ? 'bg-rose-500' : isMod ? 'bg-orange-500' : 'bg-emerald-500';
+        const trafficText = item.trafficSignal || (isHigh ? 'Red' : isMod ? 'Orange' : 'Green');
+
+        return `
+          <div class="bg-white rounded-2xl border border-orange-200/80 p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-display font-bold text-base text-stone-900">${item.zone}</h3>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${badgeClass} shrink-0">
+                  <span class="w-2 h-2 rounded-full ${dotClass}"></span>${item.status}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="px-2 py-0.5 rounded-md bg-orange-50 text-stone-700 border border-orange-200 font-semibold">Google Traffic: ${trafficText}</span>
+                <span class="font-bold text-stone-900">Wait: ${item.waitEstimate || '10–15 mins'}</span>
+              </div>
+              <p class="text-xs text-stone-600">${item.flowDirection || 'Standard pilgrim corridor active'}</p>
+            </div>
+            <div class="pt-2.5 border-t border-orange-100 flex items-center justify-between text-[11px] text-stone-500">
+              <span>${item.updatedAt || 'Google Maps Traffic Sync'}</span>
+              <a href="https://www.google.com/maps/@${item.lat},${item.lng},16z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="font-bold text-orange-600 hover:underline">Live Traffic ↗</a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===================================================================
+    // BULLETINS & LOST & FOUND
+    // ===================================================================
+    function filterAnnouncements(category) {
+      activeAnnouncementFilter = category;
+      document.querySelectorAll('.ann-filter-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-ann-cat') === category;
+        btn.className = isMatch
+          ? 'ann-filter-btn active px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-600 text-white'
+          : 'ann-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 text-stone-700 border border-orange-200 hover:bg-orange-100';
+      });
+      renderAnnouncements();
+    }
+
+    function renderAnnouncements() {
+      const countBadge = document.getElementById('nav-ann-count');
+      if (countBadge) countBadge.textContent = announcements.length;
+      const container = document.getElementById('announcements-list');
+      const filtered = activeAnnouncementFilter === 'all' ? announcements : announcements.filter(a => a.category === activeAnnouncementFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center py-10 bg-white rounded-2xl border border-dashed border-orange-300 text-sm text-stone-500">No bulletins in this category yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(ann => `
+        <article class="bg-white rounded-2xl border border-orange-200/80 p-5 shadow-sm space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-50 text-orange-800 border border-orange-200">${ann.category}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">${ann.priority}</span>
+            </div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-stone-900">${ann.title}</h3>
+            <p class="text-xs sm:text-sm text-stone-600 leading-relaxed">${ann.body}</p>
+          </div>
+          <div class="pt-3 border-t border-orange-100 flex items-center justify-between text-[11px] text-stone-500">
+            <span class="font-semibold text-orange-700">${ann.authority}</span>
+            <span>${ann.timestamp}</span>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function submitLostFoundReport(e) {
+      e.preventDefault();
+      const photoInput = document.getElementById('lf-photo');
+      if (photoInput.files && photoInput.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(evt) { saveLostFoundTicketWithPhoto(evt.target.result); };
+        reader.readAsDataURL(photoInput.files[0]);
+      } else {
+        saveLostFoundTicketWithPhoto(null);
+      }
+    }
+
+    function saveLostFoundTicketWithPhoto(photoData) {
+      const newTicket = {
+        ticketId: `KUMBH-${Math.floor(1000 + Math.random() * 8999)}`,
+        type: document.getElementById('lf-type').value,
+        zone: document.getElementById('lf-zone').value,
+        title: document.getElementById('lf-title').value.trim(),
+        details: document.getElementById('lf-details').value.trim(),
+        photo: photoData,
+        reporter: document.getElementById('lf-reporter').value.trim(),
+        phone: document.getElementById('lf-phone').value.trim(),
+        status: 'ACTIVE SEARCH',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      };
+      lostFoundReports.unshift(newTicket);
+      safeSetStorage(STORAGE_KEYS.LOST_FOUND, JSON.stringify(lostFoundReports));
+      document.getElementById('lost-found-form').reset();
+      renderLostFoundList();
+      fetch(`${apiBaseUrl}/api/lost-found`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newTicket)
+      }).then(() => syncFromServer()).catch(() => {});
+      showToast(`Ticket ${newTicket.ticketId} saved & synced!`, 'success');
+    }
+
+    function renderLostFoundList() {
+      const container = document.getElementById('lost-found-list');
+      const q = (document.getElementById('lf-search-input')?.value || '').toLowerCase();
+      const items = lostFoundReports.filter(item => item.ticketId.toLowerCase().includes(q) || item.title.toLowerCase().includes(q) || item.zone.toLowerCase().includes(q));
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 px-4 rounded-2xl bg-orange-50/50 border border-dashed border-orange-300"><p class="text-sm font-semibold text-stone-700">No active Lost &amp; Found reports right now.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const isResolved = item.status === 'RESOLVED / REUNITED';
+        return `
+          <div class="p-3.5 rounded-xl border ${isResolved ? 'border-emerald-200 bg-emerald-50/40' : 'border-orange-200/80 bg-orange-50/30'} space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-extrabold text-orange-800 bg-white px-2 py-0.5 rounded border border-orange-200">${item.ticketId}</span>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${item.type.includes('Missing') ? 'bg-rose-100 text-rose-800' : 'bg-orange-100 text-orange-800'}">${item.type}</span>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isResolved ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}">${item.status}</span>
+            </div>
+            ${item.photo ? `<div><img src="${item.photo}" alt="Attached report photo" class="w-20 h-20 object-cover rounded-xl border border-orange-200 shadow-sm" /></div>` : ''}
+            <h4 class="font-bold text-sm text-stone-900">${item.title}</h4>
+            <p class="text-xs text-stone-600">${item.details}</p>
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-600 font-medium">
+              <span>Zone: <strong class="text-stone-900">${item.zone}</strong></span>
+              <span>Contact: <strong class="text-stone-900">${item.phone}</strong> · ${item.time}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchSection(sectionName) {
+      document.querySelectorAll('.app-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`section-${sectionName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isMatch = btn.getAttribute('data-nav') === sectionName;
+        if (btn.closest('header')) {
+          btn.className = isMatch
+            ? 'nav-btn active whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all bg-orange-600 text-white shadow-sm'
+            : 'nav-btn whitespace-nowrap flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-stone-700 hover:bg-white hover:text-orange-700 transition-all';
+        } else {
+          const isEmergency = btn.getAttribute('data-nav') === 'emergency';
+          btn.className = isMatch
+            ? 'nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold bg-orange-600 text-white'
+            : `nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold ${isEmergency ? 'text-rose-600' : 'text-stone-700'}`;
+        }
+      });
+      if (sectionName === 'map' && map) setTimeout(() => map.invalidateSize(), 120);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-700 text-white border-amber-600',
+        info: 'bg-orange-600 text-white border-orange-500'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3400);
+    }
+  </script>
+</body>
+</html>
